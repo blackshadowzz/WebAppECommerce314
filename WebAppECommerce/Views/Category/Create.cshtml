@@ -1,0 +1,114 @@
+@model Category
+
+@{
+    ViewData["Title"] = "Create Category";
+}
+
+<div class="container-fluid px-0 py-2">
+    <!-- Breadcrumb -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb small text-muted">
+            <li class="breadcrumb-item">
+                <a asp-controller="Home" asp-action="Index" class="text-decoration-none text-muted">
+                    <i class="bi bi-house-door me-1"></i>Home
+                </a>
+            </li>
+            <li class="breadcrumb-item">
+                <a asp-action="Index" class="text-decoration-none text-muted">Categories</a>
+            </li>
+            <li class="breadcrumb-item active text-primary fw-semibold" aria-current="page">Create</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-9 col-lg-7 col-xl-6">
+            <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
+                <!-- Card Header -->
+                <div class="card-header bg-white border-bottom p-4">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 48px; height: 48px;">
+                            <i class="bi bi-folder-plus fs-4"></i>
+                        </div>
+                        <div>
+                            <h4 class="card-title fw-bold text-dark mb-1">Create New Category</h4>
+                            <p class="text-muted small mb-0">Fill in the details below to add a new product category</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Body Form -->
+                <div class="card-body p-4">
+                    <form method="post" asp-action="Create">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-4" role="alert"></div>
+
+                        <!-- Category Name -->
+                        <div class="mb-3">
+                            <label asp-for="CategoryName" class="form-label fw-semibold text-dark">
+                                Category Name <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0 text-muted">
+                                    <i class="bi bi-tag"></i>
+                                </span>
+                                <input asp-for="CategoryName"
+                                       class="form-control border-start-0 ps-1"
+                                       placeholder="e.g. Electronics, Clothing, Home Appliances"
+                                       autofocus />
+                            </div>
+                            <span asp-validation-for="CategoryName" class="text-danger small mt-1 d-block"></span>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="mb-3">
+                            <label asp-for="Description" class="form-label fw-semibold text-dark">
+                                Description <span class="text-muted fw-normal small">(Optional)</span>
+                            </label>
+                            <textarea asp-for="Description"
+                                      rows="3"
+                                      class="form-control"
+                                      placeholder="Brief summary of items in this category..."></textarea>
+                            <span asp-validation-for="Description" class="text-danger small mt-1 d-block"></span>
+                        </div>
+
+                        <!-- IsActive Switch Card -->
+                        <div class="card bg-light border-0 rounded-3 p-3 mb-4">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div>
+                                    <label class="form-check-label fw-semibold text-dark d-block mb-0" for="IsActive">
+                                        Active Status
+                                    </label>
+                                    <small class="text-muted">When active, this category is visible across the store</small>
+                                </div>
+                                <div class="form-check form-switch mb-0">
+                                    <input asp-for="IsActive"
+                                           class="form-check-input fs-5"
+                                           type="checkbox"
+                                           role="switch"
+                                           id="IsActive"
+                                           checked />
+                                </div>
+                            </div>
+                            <span asp-validation-for="IsActive" class="text-danger small mt-1 d-block"></span>
+                        </div>
+
+                        <!-- Buttons -->
+                        <div class="d-flex align-items-center justify-content-end gap-2 pt-2 border-top">
+                            <a asp-action="Index" class="btn btn-outline-secondary px-3 py-2 d-inline-flex align-items-center gap-1">
+                                <i class="bi bi-arrow-left"></i>
+                                <span>Cancel</span>
+                            </a>
+                            <button type="submit" class="btn btn-primary px-4 py-2 d-inline-flex align-items-center gap-2 shadow-sm">
+                                <i class="bi bi-check2-circle"></i>
+                                <span class="fw-semibold">Create Category</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

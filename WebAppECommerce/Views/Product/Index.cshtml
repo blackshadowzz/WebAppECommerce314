@@ -1,0 +1,132 @@
+﻿@model List<Product>
+@{
+    ViewBag.Title = "Product List";
+}
+
+<div class="container mt-4">
+    <!-- Success Message -->
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            <strong>Success:</strong> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <!-- Header -->
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Product List</h5>
+            <a asp-action="Create" asp-controller="Product" class="btn btn-primary">
+                + New Product
+            </a>
+        </div>
+
+        <!-- Search -->
+        <div class="card-body border-bottom">
+            <form asp-action="Index" asp-controller="Product">
+                <div class="input-group">
+                    <input type="text" class="form-control" name="search" placeholder="Search product..." />
+                    <button class="btn btn-outline-secondary" type="submit">
+                        Search
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Table -->
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Image</th>
+                        <th>Product</th>
+                        <th>Price</th>
+                        <th>Stock</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th width="180">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var pro in Model)
+                    {
+                        <tr>
+                            <!-- Image -->
+                            <td>
+                                @if (!string.IsNullOrEmpty(pro.ImageUrl))
+                                {
+                                    <img src="@pro.ImageUrl" class="rounded" style="width:60px; height:60px; object-fit:cover;">
+                                }
+                                else
+                                {
+                                    <img src="/images/no-image.png" style="width:60px;">
+                                }
+                            </td>
+                            <!-- Name -->
+                            <td>
+                                <strong>@pro.ProductName</strong>
+                                <br />
+                                <small class="text-muted">
+                                    @pro.Description
+                                </small>
+                            </td>
+                            <!-- Price -->
+                            <td>
+                                $@pro.Price
+                            </td>
+                            <!-- Stock -->
+                            <td>
+                                @if (pro.StockQty > 0)
+                                {
+                                    <span class="badge bg-info">
+                                        @pro.StockQty
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+                                        Out of Stock
+                                    </span>
+                                }
+                            </td>
+                            <!-- Category -->
+                            <td>
+                                @pro.Category?.CategoryName
+                            </td>
+                            <!-- Status -->
+                            <td>
+                                @if (pro.IsActive)
+                                {
+                                    <span class="badge bg-success">
+                                        Active
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">
+                                        Inactive
+                                    </span>
+                                }
+                            </td>
+                            <!-- Actions -->
+                            <td>
+                                <a asp-action="Details" asp-route-id="@pro.ProductId" class="btn btn-sm btn-info text-white">
+                                    View
+                                </a>
+                                <a asp-action="Edit" asp-route-id="@pro.ProductId" class="btn btn-sm btn-warning">
+                                    Edit
+                                </a>
+                                <form asp-action="Delete" asp-route-id="@pro.ProductId" method="post" style="display: inline">
+                                    <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Delete this product?')">
+                                        Delete
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

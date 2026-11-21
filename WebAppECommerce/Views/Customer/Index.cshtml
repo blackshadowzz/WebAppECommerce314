@@ -1,0 +1,52 @@
+﻿
+@{
+    var total = 100 + 200;
+    var items = new List<string> { "Item 1", "Item 2", "Item 3" };
+    var today = DateTime.Now.ToString();
+    var product=new Product
+    {
+        ProductId = 1,
+        ProductName = "Product 1",
+        Description = "This is product 1",
+        Price = 100,
+        StockQty = 10,
+        IsActive = true
+    };
+}
+
+<p>
+    Total: @total
+    Today: @today
+</p>
+
+<div class="card">
+    <div class="card-body">
+        <h2>@product.ProductName</h2>
+        <p>@product.Description</p>
+        <p>Price: @product.Price</p>
+        <p>Stock: @product.StockQty</p>
+        <p>Active: @product.IsActive</p>
+    </div>
+</div>
+
+<div class="card">
+
+    @if(total > 200)
+    {
+        <p>Total is greater than 200</p>
+    }
+    else
+    {
+        <p>Total is less than or equal to 200</p>
+    }
+    
+    @for(int i=1;i <=total; i++)
+    {
+        <p> @i - I Love YOU...!</p>
+    }
+    
+    @foreach(var item in items)
+    {
+        <p>@item</p>
+    }
+</div>
