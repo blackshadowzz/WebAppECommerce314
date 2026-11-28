@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using WebAppECommerce.Data;
+using WebAppECommerce.Services.OrderServices;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
+builder.Services.AddScoped<IOrderService, OrderService>();
 
 builder.Services.AddDbContext<AppDbContext>(op =>
     op.UseSqlServer(builder
