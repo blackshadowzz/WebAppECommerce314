@@ -1,13 +1,80 @@
-﻿@* @model Product
+@model Customer
 @{
-    ViewData["Title"] = "Details page";
+    ViewData["Title"] = "Customer Details";
 }
-<p>
-Name: @Model.Name
-</p>
-<p>
-Age: @Model.Age
-</p>
-<p>
-Dob: @Model.Dob
-</p> *@
+
+<div class="container mt-4">
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">Customer Details</h4>
+        </div>
+        <div class="card-body">
+            <table class="table table-bordered table-sm mb-0">
+                <tbody>
+                    <tr>
+                        <th style="width: 25%">Customer ID</th>
+                        <td><code>@Model.CustomerId</code></td>
+                    </tr>
+                    <tr>
+                        <th>Full Name</th>
+                        <td>@Model.CustomerName</td>
+                    </tr>
+                    <tr>
+                        <th>Email</th>
+                        <td>@Model.Email</td>
+                    </tr>
+                    <tr>
+                        <th>Phone</th>
+                        <td>@(string.IsNullOrWhiteSpace(Model.Phone) ? "-" : Model.Phone)</td>
+                    </tr>
+                    <tr>
+                        <th>Shipping Address</th>
+                        <td>@(string.IsNullOrWhiteSpace(Model.Address) ? "-" : Model.Address)</td>
+                    </tr>
+                    <tr>
+                        <th>Role ID</th>
+                        <td>@(Model.RoleId.HasValue ? Model.RoleId.Value.ToString() : "-")</td>
+                    </tr>
+                    <tr>
+                        <th>Password Set</th>
+                        <td>
+                            @if (!string.IsNullOrWhiteSpace(Model.PasswordHash))
+                            {
+                                <span class="badge bg-info text-dark">Yes</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">No</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Status</th>
+                        <td>
+                            @if (Model.IsActive)
+                            {
+                                <span class="badge bg-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Inactive</span>
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Created At</th>
+                        <td>@Model.CreatedDate.ToString("yyyy-MM-dd HH:mm")</td>
+                    </tr>
+                    <tr>
+                        <th>Updated At</th>
+                        <td>@(Model.UpdatedDate.HasValue ? Model.UpdatedDate.Value.ToString("yyyy-MM-dd HH:mm") : "-")</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer d-flex justify-content-end gap-2">
+            <a asp-action="Edit" asp-route-id="@Model.CustomerId" class="btn btn-warning">Edit</a>
+            <a asp-action="Index" class="btn btn-secondary">Back</a>
+        </div>
+    </div>
+</div>

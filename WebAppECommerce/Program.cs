@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using WebAppECommerce.Data;
+using WebAppECommerce.Services.CustomerServices;
 using WebAppECommerce.Services.OrderServices;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,11 +8,15 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+
+// Register AppDbContext
+builder.Services.AddDbContext<BookDbContext>();
 
 builder.Services.AddDbContext<AppDbContext>(op =>
     op.UseSqlServer(builder
         .Configuration
-        .GetConnectionString("DefaultConnection")));
+        .GetConnectionString("ServerConnection")));
 
 
 var app = builder.Build();

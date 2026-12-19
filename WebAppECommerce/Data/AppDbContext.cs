@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using WebAppECommerce.Models;
 
 namespace WebAppECommerce.Data
@@ -33,9 +33,19 @@ namespace WebAppECommerce.Data
             //    .HasForeignKey(ol => ol.OrderId);
 
 
-            // config customer
-            modelBuilder.Entity<Customer>()
-                .ToTable("Customers");
+            // Config Customer
+            modelBuilder.Entity<Customer>(entity =>
+            {
+                entity.ToTable("Customers");
+                entity.HasKey(c => c.CustomerId);
+                entity.Property(c => c.CustomerName).IsRequired().HasMaxLength(100);
+                entity.Property(c => c.Email).IsRequired().HasMaxLength(100);
+                entity.HasIndex(c => c.Email).IsUnique();
+                entity.Property(c => c.PasswordHash).HasMaxLength(255);
+                entity.Property(c => c.Phone).HasMaxLength(20);
+                entity.Property(c => c.Address).HasMaxLength(255);
+                entity.Property(c => c.IsActive).HasDefaultValue(true);
+            });
             base.OnModelCreating(modelBuilder);
         }
     }

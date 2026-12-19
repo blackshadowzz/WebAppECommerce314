@@ -1,72 +1,135 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using WebAppECommerce.Models;
+using WebAppECommerce.Services.CustomerServices;
 
 namespace WebAppECommerce.Controllers
 {
-    public class CustomerController : Controller
+    public class CustomerController(ICustomerService customerService) : Controller
     {
-
-        // Action Selector: 
-        // - ActionName
-        // - NonAction
-        // - ActionVerb/ HTTP Verb: GET, POST, PUT, PATCH, DELETE
-        //      - GET : HttpGet
-        //      - POST : HttpPost
-        // Attributes:
-        public IActionResult Index()
+        public async Task<IActionResult> Index(string? search = null)
         {
-            var data = new
-            {
-                Name = "Bla Bla ",
-                Description = "This Customer page is for managing customer information and related operations."
-            };
-            Console.WriteLine("Error");
-            return View(data);
+            ViewBag.Search = search;
+            var customers = await customerService.GetAllAsync(search);
+            return View(customers);
         }
+
+        public async Task<IActionResult> Details(Guid id)
+        {
+            if (id == Guid.Empty)
+            {
+                return BadRequest();
+            }
+
+            var customer = await customerService.GetByIdAsync(id);
+            if (customer is null)
+            {
+                return NotFound();
+            }
+
+            return View(customer);
+        }
+
         public IActionResult Create()
         {
-            return View();
+            return View(new Customer());
         }
 
-        [NonAction]
-        public double GetTotal(double price, double tax)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(Customer model)
         {
-            return price + tax;
-        }
-        // NonAction
-        public ViewResult Detail(int id)
-        {
-            var data = new Product
+            if (string.IsNullOrWhiteSpace(model.Password))
             {
-                ProductName = "Bla Bla ",
-                Description = "This is a sample product.",
-                Price = 100,
-                StockQty = 10,
-                IsActive = true
-            };
+                ModelState.AddModelError(nameof(Customer.Password), "Password is required.");
+            }
 
-            return View("~/Views/Customer/Details.cshtml", data);
-        }
-        [NonAction]
-        public string GetHello()
-        {
-            return "Hello message";
-        }
-        public PartialViewResult GetData()
-        {
-            var data = new Product
+            if (!string.IsNullOrWhiteSpace(model.Email) &&
+                await customerService.EmailExistsAsync(model.Email))
             {
-                ProductName = "Bla Bla ",
-                Description = "This is a sample product.",
-                Price = 100,
-                StockQty = 10,
-                IsActive = true
-            };
-            return PartialView("_CustomerPartial", data);
+                ModelState.AddModelError(nameof(Customer.Email), "This email address is already registered.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            await customerService.CreateAsync(model);
+            TempData["Success"] = "Customer created successfully.";
+            return RedirectToAction(nameof(Index));
         }
-        public RedirectResult ToYoutube()
+
+        public async Task<IActionResult> Edit(Guid id)
         {
-            return Redirect("https://www.youtube.com/");
+            if (id == Guid.Empty)
+            {
+                return BadRequest();
+            }
+
+            var customer = await customerService.GetByIdAsync(id);
+            if (customer is null)
+            {
+                return NotFound();
+            }
+
+            return View(customer);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(Customer model)
+        {
+            if (model.CustomerId == Guid.Empty)
+            {
+                return BadRequest();
+            }
+
+            if (!string.IsNullOrWhiteSpace(model.Email) &&
+                await customerService.EmailExistsAsync(model.Email, model.CustomerId))
+            {
+                ModelState.AddModelError(nameof(Customer.Email), "This email address is already registered.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var updated = await customerService.UpdateAsync(model);
+            if (!updated)
+            {
+                return NotFound();
+            }
+
+            TempData["Success"] = "Customer updated successfully.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(Guid id)
+        {
+            if (id == Guid.Empty)
+            {
+                return BadRequest();
+            }
+
+            try
+            {
+                var deleted = await customerService.DeleteAsync(id);
+                if (!deleted)
+                {
+                    return NotFound();
+                }
+
+                TempData["Success"] = "Customer deleted successfully.";
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "Error deleting customer: " + ex.Message;
+            }
+
+            return RedirectToAction(nameof(Index));
         }
     }
 }

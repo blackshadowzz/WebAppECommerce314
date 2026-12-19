@@ -1,0 +1,90 @@
+@model IEnumerable<Book>
+
+@{
+    ViewData["Title"] = "Books";
+}
+
+<section class="py-4 py-lg-5">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+        <div>
+            <p class="text-uppercase text-primary fw-semibold small mb-1">Catalog</p>
+            <h1 class="display-6 fw-bold mb-1">Books</h1>
+            <p class="text-secondary mb-0">Browse and manage the books in your collection.</p>
+        </div>
+        <a asp-action="Create" class="btn btn-primary px-4 py-2">
+            <i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Add a book
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm overflow-hidden">
+        <div class="card-header bg-white border-0 px-3 px-lg-4 py-3">
+            <h2 class="h5 mb-0">Book collection</h2>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3 ps-lg-4 text-nowrap">@Html.DisplayNameFor(model => model.BookTitle)</th>
+                        <th>@Html.DisplayNameFor(model => model.Description)</th>
+                        <th class="text-nowrap">@Html.DisplayNameFor(model => model.AuthorId)</th>
+                        <th class="text-nowrap">@Html.DisplayNameFor(model => model.BookISBN)</th>
+                        <th class="text-nowrap">@Html.DisplayNameFor(model => model.ReleaseDated)</th>
+                        <th class="text-nowrap">@Html.DisplayNameFor(model => model.IsActive)</th>
+                        <th class="text-nowrap">@Html.DisplayNameFor(model => model.CreatedDate)</th>
+                        <th class="text-nowrap">@Html.DisplayNameFor(model => model.ModifiedDate)</th>
+                        <th class="pe-3 pe-lg-4 text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Any())
+                    {
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="ps-3 ps-lg-4 fw-semibold text-nowrap">@Html.DisplayFor(model => item.BookTitle)</td>
+                                <td class="text-secondary" style="min-width: 180px; max-width: 280px;">@Html.DisplayFor(model => item.Description)</td>
+                                <td>@Html.DisplayFor(model => item.AuthorId)</td>
+                                <td class="text-nowrap">@Html.DisplayFor(model => item.BookISBN)</td>
+                                <td class="text-nowrap">@Html.DisplayFor(model => item.ReleaseDated)</td>
+                                <td>
+                                    @if (item.IsActive)
+                                    {
+                                        <span class="badge rounded-pill text-bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge rounded-pill text-bg-secondary">Inactive</span>
+                                    }
+                                </td>
+                                <td class="text-nowrap">@Html.DisplayFor(model => item.CreatedDate)</td>
+                                <td class="text-nowrap">@Html.DisplayFor(model => item.ModifiedDate)</td>
+                                <td class="pe-3 pe-lg-4 text-end text-nowrap">
+                                    <a asp-action="Edit" asp-route-id="@item.BookId" class="btn btn-sm btn-outline-primary" aria-label="Edit @item.BookTitle">
+                                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    </a>
+                                    <a asp-action="Details" asp-route-id="@item.BookId" class="btn btn-sm btn-outline-secondary" aria-label="View details for @item.BookTitle">
+                                        <i class="bi bi-eye" aria-hidden="true"></i>
+                                    </a>
+                                    <a asp-action="Delete" asp-route-id="@item.BookId" class="btn btn-sm btn-outline-danger" aria-label="Delete @item.BookTitle">
+                                        <i class="bi bi-trash" aria-hidden="true"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-5">
+                                <i class="bi bi-journal-x display-6 text-secondary" aria-hidden="true"></i>
+                                <p class="fw-semibold mt-3 mb-1">No books found</p>
+                                <p class="text-secondary mb-3">Add your first book to start building the collection.</p>
+                                <a asp-action="Create" class="btn btn-primary">Add a book</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
