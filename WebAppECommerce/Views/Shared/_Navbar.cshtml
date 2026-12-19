@@ -1,28 +1,68 @@
-<nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-    <div class="container-fluid">
-        <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">My Blog</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                aria-expanded="false" aria-label="Toggle navigation">
-            <span class="navbar-toggler-icon"></span>
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
+    var pageTitle = ViewData["Title"]?.ToString() ?? "Dashboard";
+    var controllerLabel = currentController switch
+    {
+        "Home" => "Overview",
+        "Order" => "Sale Orders",
+        "Product" => "Products",
+        "Category" => "Categories",
+        "Customer" => "Customers",
+        _ => currentController
+    };
+}
+
+<header class="app-topbar">
+    <div class="topbar-left">
+        <button type="button"
+                id="sidebarMobileToggle"
+                class="btn-icon d-lg-none"
+                aria-controls="appSidebar"
+                aria-expanded="false"
+                aria-label="Open navigation menu">
+            <i class="bi bi-list fs-5" aria-hidden="true"></i>
         </button>
-        <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-            <ul class="navbar-nav flex-grow-1">
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-area="" asp-controller="Category" asp-action="Index">Categories</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-area="" asp-controller="Product" asp-action="Index">Products</a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link text-dark" asp-area="" asp-controller="Customer" asp-action="Index">Customers</a>
-                </li>
-            </ul>
+
+        <button type="button"
+                id="sidebarCollapseToggle"
+                class="btn-icon d-none d-lg-inline-flex"
+                aria-controls="appSidebar"
+                aria-expanded="true"
+                aria-label="Toggle sidebar width"
+                title="Collapse or expand sidebar">
+            <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+        </button>
+
+        <div class="topbar-heading">
+            <div class="topbar-breadcrumb">
+                <a asp-controller="Home" asp-action="Index">Dashboard</a>
+                @if (!string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase))
+                {
+                    <span aria-hidden="true">/</span>
+                    <span>@controllerLabel</span>
+                }
+            </div>
+            <div class="topbar-title">@pageTitle</div>
         </div>
     </div>
-</nav>
+
+    <div class="topbar-right">
+        <span class="topbar-date d-none d-md-inline-flex">
+            <i class="bi bi-calendar3" aria-hidden="true"></i>
+            <span>@DateTime.Now.ToString("ddd, MMM d, yyyy")</span>
+        </span>
+
+        <a asp-controller="Order" asp-action="Create" class="btn btn-primary btn-sm topbar-cta">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span class="d-none d-sm-inline">New Sale Order</span>
+        </a>
+
+        <div class="topbar-user" title="Store Administrator">
+            <span class="user-avatar" aria-hidden="true">SA</span>
+            <span class="user-meta d-none d-xl-flex">
+                <span class="user-name">Store Admin</span>
+                <span class="user-role">Operations</span>
+            </span>
+        </div>
+    </div>
+</header>

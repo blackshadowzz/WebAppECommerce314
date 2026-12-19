@@ -1,0 +1,254 @@
+@model OrderIndexViewModel
+@{
+    ViewData["Title"] = "Sale Orders";
+
+    string GetStatusPillClass(string? status) => status switch
+    {
+        "Delivered" => "status-pill-success",
+        "Shipped" => "status-pill-purple",
+        "Processing" => "status-pill-info",
+        "Cancelled" => "status-pill-danger",
+        _ => "status-pill-warning"
+    };
+
+    string GetPaymentPillClass(string? status) => status switch
+    {
+        "Paid" => "status-pill-success",
+        "Partial" => "status-pill-info",
+        "Refunded" => "status-pill-danger",
+        _ => "status-pill-warning"
+    };
+
+    bool hasFilters = !string.IsNullOrWhiteSpace(Model.Search)
+        || !string.IsNullOrWhiteSpace(Model.Status)
+        || !string.IsNullOrWhiteSpace(Model.PaymentStatus)
+        || Model.CustomerId.HasValue;
+}
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-2" aria-hidden="true"></i>
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Sale Orders</h1>
+        <p class="page-subtitle">Manage customer orders, track fulfillment stages, and record sample payments.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary d-inline-flex align-items-center gap-2 shadow-sm">
+        <i class="bi bi-plus-circle-fill" aria-hidden="true"></i>
+        <span>New Sale Order</span>
+    </a>
+</div>
+
+<!-- Summary KPI Strip -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card py-3">
+            <span class="kpi-label">Orders Shown</span>
+            <div class="kpi-value tabular-nums fs-3">@Model.TotalOrders</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card py-3">
+            <span class="kpi-label">Total Sales</span>
+            <div class="kpi-value tabular-nums fs-3 text-primary">@Model.TotalRevenue.ToString("C")</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card py-3">
+            <span class="kpi-label">Paid Orders</span>
+            <div class="kpi-value tabular-nums fs-3 text-success">@Model.PaidCount</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi-card py-3">
+            <span class="kpi-label">Unpaid / Partial</span>
+            <div class="kpi-value tabular-nums fs-3 text-warning">@Model.UnpaidCount</div>
+        </div>
+    </div>
+</div>
+
+<!-- Search & Filter Card -->
+<search>
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row g-2 align-items-end">
+                <div class="col-12 col-md-4 col-lg-3">
+                    <label for="orderSearch" class="form-label small fw-semibold mb-1">Search</label>
+                    <input type="search" id="orderSearch" name="search" value="@Model.Search"
+                           class="form-control" placeholder="Order #, customer, ref..." />
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label for="filterStatus" class="form-label small fw-semibold mb-1">Order Status</label>
+                    <select id="filterStatus" name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        @foreach (var s in Enum.GetNames<OrderStatus>())
+                        {
+                            <option value="@s" selected="@(Model.Status == s)">@s</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label for="filterPaymentStatus" class="form-label small fw-semibold mb-1">Payment Status</label>
+                    <select id="filterPaymentStatus" name="paymentStatus" class="form-select">
+                        <option value="">All Payments</option>
+                        @foreach (var p in Enum.GetNames<PaymentStatus>())
+                        {
+                            <option value="@p" selected="@(Model.PaymentStatus == p)">@p</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-6 col-lg-3">
+                    <label for="filterCustomer" class="form-label small fw-semibold mb-1">Customer</label>
+                    <select id="filterCustomer" name="customerId" class="form-select">
+                        <option value="">All Customers</option>
+                        @foreach (var c in Model.Customers)
+                        {
+                            <option value="@c.CustomerId" selected="@(Model.CustomerId == c.CustomerId)">@c.CustomerName</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-6 col-lg-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="bi bi-funnel me-1" aria-hidden="true"></i>Filter
+                    </button>
+                    @if (hasFilters)
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary" title="Clear filters">Reset</a>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+</search>
+
+<!-- Orders Table Card -->
+<div class="card overflow-hidden">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold mb-0">
+            <i class="bi bi-receipt text-primary me-1" aria-hidden="true"></i>
+            Order Records
+        </h2>
+        <span class="small text-muted tabular-nums">@Model.Orders.Count @(Model.Orders.Count == 1 ? "order" : "orders")</span>
+    </div>
+
+    <div tabindex="0" role="region" aria-labelledby="orders-table-caption" class="table-wrapper">
+        <table class="table table-hover align-middle mb-0">
+            <caption id="orders-table-caption" class="visually-hidden">Sale orders list</caption>
+            <thead>
+                <tr>
+                    <th scope="col" class="ps-4">Order #</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Customer</th>
+                    <th scope="col" class="text-center">Items</th>
+                    <th scope="col" class="text-end">Total</th>
+                    <th scope="col">Payment</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="pe-4 text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Orders.Count == 0)
+                {
+                    <tr>
+                        <td colspan="8" class="text-center py-5">
+                            <div class="rounded-circle bg-light d-inline-flex align-items-center justify-content-center p-3 mb-3 text-muted">
+                                <i class="bi bi-inbox fs-2" aria-hidden="true"></i>
+                            </div>
+                            <h3 class="h6 fw-bold mb-1">No matching sale orders</h3>
+                            <p class="small text-muted mb-3">
+                                @(hasFilters ? "Try adjusting your filters or reset to see all orders." : "Get started by creating a new sale order.")
+                            </p>
+                            <a asp-action="Create" class="btn btn-primary btn-sm">
+                                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Sale Order
+                            </a>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var order in Model.Orders)
+                    {
+                        var methodIcon = order.PaymentMethod switch
+                        {
+                            PaymentMethods.Cash => "bi-cash-stack text-success",
+                            PaymentMethods.CreditCard => "bi-credit-card-2-front text-primary",
+                            PaymentMethods.QrPay => "bi-qr-code text-danger",
+                            PaymentMethods.BankTransfer => "bi-bank text-info",
+                            _ => "bi-wallet2 text-muted"
+                        };
+                        <tr>
+                            <th scope="row" class="ps-4 fw-bold tabular-nums">
+                                <a asp-action="Details" asp-route-id="@order.OrderId" class="text-decoration-none">
+                                    #@(order.OrderNumber?.ToString() ?? order.OrderId.ToString()[..6].ToUpper())
+                                </a>
+                            </th>
+                            <td class="text-nowrap small text-muted tabular-nums">
+                                @order.OrderDate?.ToString("yyyy-MM-dd HH:mm")
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@(order.Customer?.CustomerName ?? "General Customer")</div>
+                                <div class="small text-muted">@(order.Customer?.Email ?? "-")</div>
+                            </td>
+                            <td class="text-center tabular-nums">
+                                <span class="badge bg-light text-dark border">@(order.TotalItem ?? order.OrderLines.Sum(l => l.Quantity ?? 0))</span>
+                            </td>
+                            <td class="text-end fw-bold tabular-nums">@((order.TotalAmount ?? 0m).ToString("C"))</td>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="status-pill @GetPaymentPillClass(order.PaymentStatus)">
+                                        @order.PaymentStatus
+                                    </span>
+                                </div>
+                                <div class="small text-muted mt-1 d-flex align-items-center gap-1">
+                                    <i class="bi @methodIcon" aria-hidden="true"></i>
+                                    <span>@(order.PaymentMethod ?? "-")</span>
+                                    @if (!string.IsNullOrWhiteSpace(order.PaymentReference))
+                                    {
+                                        <span class="text-secondary">&middot; @order.PaymentReference</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <span class="status-pill @GetStatusPillClass(order.Status)">
+                                    @order.Status
+                                </span>
+                            </td>
+                            <td class="pe-4 text-end text-nowrap">
+                                <div class="d-inline-flex gap-1">
+                                    <a asp-action="Details" asp-route-id="@order.OrderId" class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-eye me-1" aria-hidden="true"></i>Details
+                                    </a>
+                                    <form asp-action="Delete" asp-route-id="@order.OrderId" method="post" class="d-inline"
+                                          data-confirm="Delete Order #@order.OrderNumber? Reserved product stock will be restored.">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete Order #@order.OrderNumber" aria-label="Delete Order #@order.OrderNumber">
+                                            <i class="bi bi-trash3" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

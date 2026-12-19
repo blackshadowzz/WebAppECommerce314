@@ -1,5 +1,10 @@
-﻿<footer class="border-top footer text-muted">
-    <div class="container">
-        &copy; 2026 - WebAppECommerce - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+<footer class="app-footer">
+    <div class="d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2">
+        <span>&copy; 2026 <strong>Commerce314</strong> &mdash; E-Commerce Management Dashboard</span>
+        <div class="d-flex align-items-center gap-3">
+            <a asp-controller="Order" asp-action="Index" class="footer-link">Sale Orders</a>
+            <a asp-controller="Customer" asp-action="Index" class="footer-link">Customers</a>
+            <a asp-controller="Home" asp-action="Privacy" class="footer-link">Privacy</a>
+        </div>
     </div>
 </footer>

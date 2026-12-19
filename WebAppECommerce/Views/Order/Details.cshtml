@@ -1,0 +1,331 @@
+@model Order
+@{
+    var displayNo = Model.OrderNumber?.ToString() ?? Model.OrderId.ToString()[..8].ToUpper();
+    ViewData["Title"] = $"Order #{displayNo}";
+
+    decimal total = Model.TotalAmount ?? 0m;
+    decimal paid = Model.PaidAmount ?? 0m;
+    decimal balance = Math.Max(0m, total - paid);
+    bool isCancelled = string.Equals(Model.Status, OrderStatus.Cancelled.ToString(), StringComparison.OrdinalIgnoreCase);
+    bool isPaid = string.Equals(Model.PaymentStatus, PaymentStatus.Paid.ToString(), StringComparison.OrdinalIgnoreCase);
+    bool isRefunded = string.Equals(Model.PaymentStatus, PaymentStatus.Refunded.ToString(), StringComparison.OrdinalIgnoreCase);
+    bool canRecordPayment = !isCancelled && !isPaid && !isRefunded && balance > 0;
+    bool canRefund = (isPaid || string.Equals(Model.PaymentStatus, PaymentStatus.Partial.ToString(), StringComparison.OrdinalIgnoreCase));
+
+    string GetStatusPillClass(string? status) => status switch
+    {
+        "Delivered" => "status-pill-success",
+        "Shipped" => "status-pill-purple",
+        "Processing" => "status-pill-info",
+        "Cancelled" => "status-pill-danger",
+        _ => "status-pill-warning"
+    };
+
+    string GetPaymentPillClass(string? status) => status switch
+    {
+        "Paid" => "status-pill-success",
+        "Partial" => "status-pill-info",
+        "Refunded" => "status-pill-danger",
+        _ => "status-pill-warning"
+    };
+
+    var stages = new[] { OrderStatus.Pending, OrderStatus.Processing, OrderStatus.Shipped, OrderStatus.Delivered };
+    int currentStageIndex = Enum.TryParse<OrderStatus>(Model.Status, out var parsedStatus)
+        ? Array.IndexOf(stages, parsedStatus)
+        : 0;
+}
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show shadow-sm no-print" role="alert">
+        <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm no-print" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-2" aria-hidden="true"></i>
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<!-- Receipt Header -->
+<div class="page-header">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h1 class="page-title tabular-nums">Order #@displayNo</h1>
+            <span class="status-pill @GetStatusPillClass(Model.Status)">@Model.Status</span>
+            <span class="status-pill @GetPaymentPillClass(Model.PaymentStatus)">@Model.PaymentStatus</span>
+        </div>
+        <p class="page-subtitle tabular-nums">
+            Placed on @(Model.OrderDate?.ToString("dddd, MMM d, yyyy 'at' HH:mm") ?? "-")
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 no-print">
+        <button type="button" class="btn btn-outline-secondary bg-white" data-action="print">
+            <i class="bi bi-printer me-1" aria-hidden="true"></i>Print Receipt
+        </button>
+        <a asp-action="Create" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Sale Order
+        </a>
+        <a asp-action="Index" class="btn btn-outline-secondary bg-white">
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>All Orders
+        </a>
+    </div>
+</div>
+
+<!-- Fulfillment Pipeline -->
+@if (isCancelled)
+{
+    <div class="alert alert-danger d-flex align-items-center gap-2 mb-4" role="status">
+        <i class="bi bi-x-octagon-fill fs-5" aria-hidden="true"></i>
+        <span>This order has been <strong>Cancelled</strong>. Reserved stock was restored.</span>
+    </div>
+}
+else
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="order-pipeline" role="list" aria-label="Order fulfillment stages">
+                @for (int i = 0; i < stages.Length; i++)
+                {
+                    var stage = stages[i];
+                    var stateClass = i < currentStageIndex ? "done" : (i == currentStageIndex ? "current" : "");
+                    var stageIcon = stage switch
+                    {
+                        OrderStatus.Pending => "bi-clock",
+                        OrderStatus.Processing => "bi-gear",
+                        OrderStatus.Shipped => "bi-truck",
+                        OrderStatus.Delivered => "bi-check2-all",
+                        _ => "bi-circle"
+                    };
+                    <div class="pipeline-step @stateClass" role="listitem">
+                        <span class="pipeline-icon" aria-hidden="true">
+                            <i class="bi @(i < currentStageIndex ? "bi-check-lg" : stageIcon)"></i>
+                        </span>
+                        <div class="lh-sm">
+                            <div class="fw-semibold small">@stage</div>
+                            <div class="small opacity-75">
+                                @(i < currentStageIndex ? "Completed" : (i == currentStageIndex ? "Current" : "Upcoming"))
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<div class="row g-4 align-items-start">
+    <!-- Left Column: Customer Info & Line Items -->
+    <div class="col-12 col-xl-8 d-flex flex-column gap-4">
+        <div class="card">
+            <div class="card-header">
+                <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-person-vcard text-primary me-1" aria-hidden="true"></i>
+                    Customer &amp; Delivery Details
+                </h2>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <div class="small text-muted text-uppercase fw-semibold mb-1">Customer</div>
+                        <div class="fw-bold fs-6">@(Model.Customer?.CustomerName ?? "General Customer")</div>
+                        <div class="small text-secondary mt-1">
+                            <i class="bi bi-envelope me-1" aria-hidden="true"></i>@(Model.Customer?.Email ?? "-")
+                        </div>
+                        <div class="small text-secondary mt-1">
+                            <i class="bi bi-telephone me-1" aria-hidden="true"></i>@(string.IsNullOrWhiteSpace(Model.Customer?.Phone) ? "-" : Model.Customer!.Phone)
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="small text-muted text-uppercase fw-semibold mb-1">Shipping Address</div>
+                        <p class="mb-0">@(string.IsNullOrWhiteSpace(Model.ShippingAddress) ? "No shipping address provided." : Model.ShippingAddress)</p>
+                        @if (!string.IsNullOrWhiteSpace(Model.Notes))
+                        {
+                            <div class="mt-3">
+                                <div class="small text-muted text-uppercase fw-semibold mb-1">Order Notes</div>
+                                <p class="small mb-0 text-secondary">@Model.Notes</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Order Line Items Table -->
+        <div class="card overflow-hidden">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-list-ul text-primary me-1" aria-hidden="true"></i>
+                    Order Items (@(Model.TotalItem ?? Model.OrderLines.Sum(l => l.Quantity ?? 0)))
+                </h2>
+                <span class="small text-muted">Commerce314 Invoice</span>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="order-lines-caption" class="table-wrapper">
+                <table class="table align-middle mb-0">
+                    <caption id="order-lines-caption" class="visually-hidden">Order line items</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="ps-4">Product</th>
+                            <th scope="col" class="text-end">Unit Price</th>
+                            <th scope="col" class="text-center">Qty</th>
+                            <th scope="col" class="pe-4 text-end">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in Model.OrderLines)
+                        {
+                            <tr>
+                                <td class="ps-4">
+                                    <div class="d-flex align-items-center gap-3">
+                                        @if (!string.IsNullOrWhiteSpace(line.Product?.ImageUrl))
+                                        {
+                                            <img src="@line.Product.ImageUrl" alt="@line.Product.ProductName" class="rounded" style="width:44px;height:44px;object-fit:cover;" />
+                                        }
+                                        else
+                                        {
+                                            <div class="rounded bg-light border d-inline-flex align-items-center justify-content-center text-muted" style="width:44px;height:44px;">
+                                                <i class="bi bi-box-seam" aria-hidden="true"></i>
+                                            </div>
+                                        }
+                                        <div>
+                                            <div class="fw-semibold">@(line.Product?.ProductName ?? $"Product #{line.ItemId}")</div>
+                                            <div class="small text-muted">SKU #@line.ItemId</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="text-end tabular-nums">@((line.UnitPrice ?? 0m).ToString("C"))</td>
+                                <td class="text-center tabular-nums">@(line.Quantity ?? 0)</td>
+                                <td class="pe-4 text-end fw-semibold tabular-nums">@((line.SubTotal ?? 0m).ToString("C"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="3" class="text-end fw-semibold">Grand Total</td>
+                            <td class="pe-4 text-end fw-bold fs-5 text-primary tabular-nums">@total.ToString("C")</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end small text-muted">Paid Amount</td>
+                            <td class="pe-4 text-end fw-semibold text-success tabular-nums">@paid.ToString("C")</td>
+                        </tr>
+                        <tr>
+                            <td colspan="3" class="text-end small text-muted">Balance Due</td>
+                            <td class="pe-4 text-end fw-bold @(balance > 0 ? "text-danger" : "text-muted") tabular-nums">@balance.ToString("C")</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Payment Summary, Sample Payment Action & Status Update -->
+    <div class="col-12 col-xl-4 d-flex flex-column gap-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-wallet2 text-primary me-1" aria-hidden="true"></i>
+                    Payment Summary
+                </h2>
+                <span class="status-pill @GetPaymentPillClass(Model.PaymentStatus)">@Model.PaymentStatus</span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0 small g-2">
+                    <dt class="col-5 text-muted">Method</dt>
+                    <dd class="col-7 fw-semibold text-end mb-0">@(Model.PaymentMethod ?? "-")</dd>
+
+                    <dt class="col-5 text-muted">Reference</dt>
+                    <dd class="col-7 fw-semibold text-end tabular-nums mb-0">@(string.IsNullOrWhiteSpace(Model.PaymentReference) ? "-" : Model.PaymentReference)</dd>
+
+                    <dt class="col-5 text-muted">Paid Amount</dt>
+                    <dd class="col-7 fw-bold text-success text-end tabular-nums mb-0">@paid.ToString("C")</dd>
+
+                    <dt class="col-5 text-muted">Paid At</dt>
+                    <dd class="col-7 text-end tabular-nums mb-0">@(Model.PaidAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</dd>
+                </dl>
+
+                @if (canRecordPayment)
+                {
+                    <hr class="my-3 no-print" />
+                    <form asp-action="RecordPayment" method="post" class="no-print">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@Model.OrderId" />
+                        <h3 class="h6 fw-bold mb-2">Record Sample Payment</h3>
+
+                        <div class="mb-2">
+                            <label for="recMethod" class="form-label small fw-semibold mb-1">Method</label>
+                            <select id="recMethod" name="paymentMethod" class="form-select form-select-sm">
+                                @foreach (var m in PaymentMethods.All)
+                                {
+                                    <option value="@m" selected="@(Model.PaymentMethod == m)">@m</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="recAmount" class="form-label small fw-semibold mb-1">Amount ($)</label>
+                            <input type="number" id="recAmount" name="paidAmount" step="0.01" min="0.01"
+                                   value="@balance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                   class="form-control form-control-sm tabular-nums" required />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="recRef" class="form-label small fw-semibold mb-1">Reference (Optional)</label>
+                            <input type="text" id="recRef" name="paymentReference" class="form-control form-control-sm"
+                                   maxlength="100" placeholder="Auto-generated if blank" />
+                        </div>
+
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Record Sample Payment
+                        </button>
+                    </form>
+                }
+
+                @if (canRefund)
+                {
+                    <hr class="my-3 no-print" />
+                    <form asp-action="RefundPayment" method="post" class="no-print"
+                          data-confirm="Simulate a full sample refund for Order #@displayNo?">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="orderId" value="@Model.OrderId" />
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Simulate Refund
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <!-- Update Order Status Card -->
+        <div class="card no-print">
+            <div class="card-header">
+                <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-sliders text-primary me-1" aria-hidden="true"></i>
+                    Update Order Status
+                </h2>
+            </div>
+            <div class="card-body">
+                <form asp-action="UpdateStatus" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="orderId" value="@Model.OrderId" />
+                    <div class="mb-3">
+                        <label for="orderStatusSelect" class="form-label small fw-semibold mb-1">Fulfillment Status</label>
+                        <select id="orderStatusSelect" name="status" class="form-select">
+                            @foreach (var s in Enum.GetNames<OrderStatus>())
+                            {
+                                <option value="@s" selected="@(Model.Status == s)">@s</option>
+                            }
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">
+                        Update Status
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

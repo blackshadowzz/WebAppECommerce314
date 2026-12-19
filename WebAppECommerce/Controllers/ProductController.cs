@@ -48,16 +48,31 @@ namespace WebAppECommerce.Controllers
         [NonAction]
         private async Task<string?> GetImagePath(IFormFile? file)
         {
-            string folder = Path.Combine(_env.WebRootPath, "images");
-            if (!Directory.Exists(folder))
-                Directory.CreateDirectory(folder);
+            var webRootPath = _env.WebRootPath;
 
-            string fileName = Guid.NewGuid() + Path.GetExtension(file?.FileName);
-            string filePath = Path.Combine(folder, fileName);
-
-            using (var stream = new FileStream(filePath, FileMode.Create))
+            if (string.IsNullOrWhiteSpace(webRootPath))
             {
-                await file!.CopyToAsync(stream);
+                webRootPath = Path.Combine(_env.ContentRootPath, "wwwroot");
+            }
+
+            var imageFolder = Path.Combine(webRootPath, "images");
+            Directory.CreateDirectory(imageFolder);
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var fileName = $"{Guid.NewGuid():N}{extension}";
+            var filePath = Path.Combine(imageFolder, fileName);
+
+            await using var stream = new FileStream(
+                filePath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None);
+
+            await file.CopyToAsync(stream);
+
+            if (!System.IO.File.Exists(filePath))
+            {
+                throw new IOException($"Image was not saved: {filePath}");
             }
 
             return "/images/" + fileName;
@@ -151,7 +166,7 @@ namespace WebAppECommerce.Controllers
                 TempData["Error"] = "Error deleting product: " + ex.Message;
                 return RedirectToAction("Index");
             }
-          
+
         }
 
     }

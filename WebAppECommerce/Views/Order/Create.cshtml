@@ -1,0 +1,671 @@
+@model CreateSaleOrderViewModel
+@{
+    ViewData["Title"] = "New Sale Order";
+
+    string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "?";
+        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[^1][0])}"
+            : name.Trim()[..Math.Min(2, name.Trim().Length)].ToUpperInvariant();
+    }
+
+    string FormatMaskedCard(string number)
+    {
+        var digits = new string((number ?? "").Where(char.IsDigit).ToArray());
+        if (digits.Length < 8) return "4242 •••• •••• 4242";
+        return $"{digits[..4]} •••• •••• {digits[^4..]}";
+    }
+
+    bool hasProductFilter = !string.IsNullOrWhiteSpace(Model.Filter) || (Model.CategoryId.HasValue && Model.CategoryId.Value > 0);
+}
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show shadow-sm mb-4" role="alert">
+        <i class="bi bi-check-circle-fill me-2" aria-hidden="true"></i>
+        @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-4" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-2" aria-hidden="true"></i>
+        @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger shadow-sm mb-4" role="alert">
+        <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Please fix the following issues:</div>
+        <div asp-validation-summary="All" class="mb-0 small"></div>
+    </div>
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Create Sale Order</h1>
+        <p class="page-subtitle">Server-side Session cart (<code>OrderCardDto</code>), customer selection, and sample payments &mdash; zero JavaScript required.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary bg-white">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Orders
+    </a>
+</div>
+
+<div class="row g-4 align-items-start">
+    <!-- LEFT COLUMN: Customer Selection & Product ItemCards -->
+    <div class="col-12 col-xl-8 d-flex flex-column gap-4">
+        <!-- 1. Select Customer Card -->
+        <section class="card" aria-labelledby="step-customer-heading">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary rounded-pill">1</span>
+                    <h2 id="step-customer-heading" class="h6 fw-bold mb-0">Select Customer</h2>
+                </div>
+                @if (Model.SelectedCustomer != null)
+                {
+                    <span class="status-pill status-pill-success">
+                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>Customer Selected
+                    </span>
+                }
+                else
+                {
+                    <span class="status-pill status-pill-info">
+                        <i class="bi bi-person" aria-hidden="true"></i>Default: General Customer
+                    </span>
+                }
+            </div>
+
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <!-- Search Customers (GET) -->
+                    <div class="col-12 col-md-5">
+                        <search>
+                            <form method="get" asp-action="Create">
+                                <input type="hidden" name="filter" value="@Model.Filter" />
+                                <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                <label for="customerSearch" class="form-label small fw-semibold mb-1">Search Customers</label>
+                                <div class="input-group">
+                                    <input type="search" id="customerSearch" name="customerSearch" value="@Model.CustomerSearch"
+                                           class="form-control" placeholder="Name, email, or phone..." />
+                                    <button type="submit" class="btn btn-outline-secondary" title="Filter customers">
+                                        <i class="bi bi-search" aria-hidden="true"></i>
+                                        <span class="visually-hidden">Filter customers</span>
+                                    </button>
+                                </div>
+                            </form>
+                        </search>
+                    </div>
+
+                    <!-- Select Customer (POST to Session) -->
+                    <div class="col-12 col-md-7">
+                        <form method="post" asp-action="SelectCustomer">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="filter" value="@Model.Filter" />
+                            <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                            <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                            <label for="customerIdSelect" class="form-label small fw-semibold mb-1">
+                                Customer <span class="text-muted fw-normal">(Optional)</span>
+                            </label>
+                            <div class="input-group">
+                                <select id="customerIdSelect" name="customerId" class="form-select">
+                                    <option value="">General Customer (Default)</option>
+                                    @foreach (var c in Model.Customers)
+                                    {
+                                        <option value="@c.CustomerId" selected="@(Model.CustomerId == c.CustomerId)">
+                                            @c.CustomerName (@c.Email)
+                                        </option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-check2 me-1" aria-hidden="true"></i>Select
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                @if (Model.SelectedCustomer != null)
+                {
+                    <div class="customer-preview mt-3">
+                        <div class="customer-avatar" aria-hidden="true">@GetInitials(Model.SelectedCustomer.CustomerName)</div>
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-bold text-dark">@Model.SelectedCustomer.CustomerName</div>
+                            <div class="small text-secondary d-flex flex-wrap gap-3 mt-1">
+                                <span><i class="bi bi-envelope me-1" aria-hidden="true"></i>@Model.SelectedCustomer.Email</span>
+                                <span><i class="bi bi-telephone me-1" aria-hidden="true"></i>@(string.IsNullOrWhiteSpace(Model.SelectedCustomer.Phone) ? "-" : Model.SelectedCustomer.Phone)</span>
+                            </div>
+                            <div class="small text-secondary mt-1">
+                                <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>@(string.IsNullOrWhiteSpace(Model.SelectedCustomer.Address) ? "No saved address" : Model.SelectedCustomer.Address)
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <!-- Pure HTML Quick Add Customer (Zero JS) -->
+                <details class="quick-add-details mt-3">
+                    <summary>
+                        <i class="bi bi-person-plus-fill" aria-hidden="true"></i>
+                        Quick Add New Customer
+                    </summary>
+                    <form method="post" asp-action="QuickCreateCustomer" class="border rounded-3 p-3 bg-light">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="filter" value="@Model.Filter" />
+                        <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                        <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+
+                        <div class="row g-2">
+                            <div class="col-12 col-md-6">
+                                <label for="qcName" class="form-label small fw-semibold mb-1">Full Name <span class="text-danger">*</span></label>
+                                <input type="text" id="qcName" name="CustomerName" class="form-control form-control-sm" maxlength="100" required autocomplete="name" />
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label for="qcEmail" class="form-label small fw-semibold mb-1">Email <span class="text-danger">*</span></label>
+                                <input type="email" id="qcEmail" name="Email" class="form-control form-control-sm" maxlength="100" required autocomplete="email" />
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label for="qcPhone" class="form-label small fw-semibold mb-1">Phone</label>
+                                <input type="tel" id="qcPhone" name="Phone" class="form-control form-control-sm" maxlength="20" autocomplete="tel" />
+                            </div>
+                            <div class="col-12 col-md-8">
+                                <label for="qcAddress" class="form-label small fw-semibold mb-1">Shipping Address</label>
+                                <input type="text" id="qcAddress" name="Address" class="form-control form-control-sm" maxlength="255" autocomplete="street-address" />
+                            </div>
+                            <div class="col-12 text-end mt-2">
+                                <button type="submit" class="btn btn-sm btn-primary">
+                                    <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Save &amp; Select Customer
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </details>
+            </div>
+        </section>
+
+        <!-- 2. Product ItemCards -->
+        <section class="card" aria-labelledby="step-products-heading">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary rounded-pill">2</span>
+                    <h2 id="step-products-heading" class="h6 fw-bold mb-0">Product ItemCards</h2>
+                </div>
+                <span class="small text-muted tabular-nums">@Model.Products.Count active products</span>
+            </div>
+
+            <div class="card-body">
+                <!-- Search Products (GET) -->
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-12 col-md-6">
+                        <search>
+                            <form method="get" asp-action="Create" class="input-group">
+                                <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                <span class="input-group-text bg-white"><i class="bi bi-search text-muted" aria-hidden="true"></i></span>
+                                <input type="search" name="filter" value="@Model.Filter" class="form-control"
+                                       placeholder="Search product name..." aria-label="Search products" />
+                                <button type="submit" class="btn btn-primary btn-sm px-3">Search</button>
+                                @if (hasProductFilter)
+                                {
+                                    <a asp-action="Create" asp-route-customerSearch="@Model.CustomerSearch" class="btn btn-outline-secondary btn-sm">Clear</a>
+                                }
+                            </form>
+                        </search>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="d-flex flex-wrap gap-1" role="navigation" aria-label="Filter products by category">
+                            <a asp-action="Create"
+                               asp-route-filter="@Model.Filter"
+                               asp-route-customerSearch="@Model.CustomerSearch"
+                               class="btn btn-sm @(!Model.CategoryId.HasValue ? "btn-primary" : "btn-outline-secondary")">
+                                All
+                            </a>
+                            @foreach (var cat in Model.Categories)
+                            {
+                                <a asp-action="Create"
+                                   asp-route-categoryId="@cat.Id"
+                                   asp-route-filter="@Model.Filter"
+                                   asp-route-customerSearch="@Model.CustomerSearch"
+                                   class="btn btn-sm @(Model.CategoryId == cat.Id ? "btn-primary" : "btn-outline-secondary")">
+                                    @cat.CategoryName
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                @if (Model.Products.Count == 0)
+                {
+                    <div class="text-center py-5 text-muted">
+                        <i class="bi bi-box-seam fs-1 d-block mb-2" aria-hidden="true"></i>
+                        <p class="mb-2">@(hasProductFilter ? "No products match your search or category filter." : "No active products available.")</p>
+                        @if (hasProductFilter)
+                        {
+                            <a asp-action="Create" asp-route-customerSearch="@Model.CustomerSearch" class="btn btn-sm btn-outline-secondary">Reset Filter</a>
+                        }
+                        else
+                        {
+                            <a asp-controller="Product" asp-action="Create" class="btn btn-sm btn-primary">Add Product</a>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="product-catalog-grid">
+                        @foreach (var product in Model.Products)
+                        {
+                            var price = product.Price ?? 0m;
+                            var inCartQty = Model.CartItems.FirstOrDefault(c => c.Product.ProductId == product.ProductId)?.Quantity ?? 0;
+                            var canAdd = product.StockQty > 0 && inCartQty < product.StockQty;
+
+                            <article class="product-pos-card @(inCartQty > 0 ? "in-cart" : "")">
+                                <div class="product-pos-media">
+                                    @if (!string.IsNullOrWhiteSpace(product.ImageUrl))
+                                    {
+                                        <img src="@product.ImageUrl" alt="@product.ProductName" loading="lazy" />
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-box-seam fs-1 opacity-50" aria-hidden="true"></i>
+                                    }
+                                    <span class="product-pos-badge badge @(product.StockQty > 0 ? (product.StockQty <= 5 ? "bg-warning text-dark" : "bg-dark bg-opacity-75") : "bg-danger") tabular-nums">
+                                        @(product.StockQty > 0 ? $"Stock: {product.StockQty}" : "Out of Stock")
+                                    </span>
+                                </div>
+                                <div class="product-pos-body">
+                                    <div class="d-flex justify-content-between align-items-center gap-1">
+                                        <span class="small text-muted text-truncate">@(product.Category?.CategoryName ?? "Uncategorized")</span>
+                                        @if (inCartQty > 0)
+                                        {
+                                            <span class="badge bg-primary rounded-pill tabular-nums">@inCartQty in cart</span>
+                                        }
+                                    </div>
+                                    <h3 class="product-pos-title mb-0">@product.ProductName</h3>
+                                    <div class="product-pos-footer">
+                                        <span class="fw-bold text-primary tabular-nums fs-6">@price.ToString("C")</span>
+                                        <form method="post" asp-action="AddToCart" class="m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="itemId" value="@product.ProductId" />
+                                            <input type="hidden" name="filter" value="@Model.Filter" />
+                                            <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                            <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                            <button type="submit"
+                                                    class="btn btn-sm @(inCartQty > 0 ? "btn-primary" : "btn-outline-primary")"
+                                                    disabled="@(!canAdd)">
+                                                <i class="bi @(inCartQty > 0 ? "bi-plus-lg" : "bi-cart-plus")" aria-hidden="true"></i>
+                                                @(inCartQty >= product.StockQty && product.StockQty > 0 ? "Max" : "Add")
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </article>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
+
+    <!-- RIGHT COLUMN: Sticky Session Cart & Sample Payment -->
+    <div class="col-12 col-xl-4">
+        <div class="checkout-sticky d-flex flex-column gap-3">
+            <!-- 3. Session Cart (OrderCardDto) -->
+            <section class="card" aria-labelledby="cart-heading">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-primary rounded-pill">3</span>
+                        <h2 id="cart-heading" class="h6 fw-bold mb-0">Order Cart</h2>
+                        <span class="badge bg-light text-dark border tabular-nums">@Model.CartItemCount</span>
+                    </div>
+                    @if (Model.CartItems.Count > 0)
+                    {
+                        <form method="post" asp-action="ClearCart" class="m-0">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="filter" value="@Model.Filter" />
+                            <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                            <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                            <button type="submit" class="btn btn-sm btn-link text-danger text-decoration-none p-0">
+                                Clear Cart
+                            </button>
+                        </form>
+                    }
+                </div>
+
+                <div class="card-body">
+                    @if (Model.CartItems.Count == 0)
+                    {
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-cart3 fs-2 d-block mb-2 opacity-50" aria-hidden="true"></i>
+                            <div class="small">Your Session cart is empty.<br />Click <strong>Add</strong> on any Product ItemCard to begin.</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var line in Model.CartItems)
+                            {
+                                var canAddMore = line.Quantity < line.Product.StockQty;
+                                <div class="cart-item-row">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div class="min-w-0">
+                                            <div class="small fw-semibold text-dark text-truncate">@line.Product.ProductName</div>
+                                            <div class="small text-muted tabular-nums">@((line.Product.Price ?? 0m).ToString("C")) each</div>
+                                        </div>
+                                        <form method="post" asp-action="RemoveLineFromCart" class="m-0">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="itemId" value="@line.Product.ProductId" />
+                                            <input type="hidden" name="filter" value="@Model.Filter" />
+                                            <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                            <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                            <button type="submit" class="btn btn-sm btn-link text-danger p-0 lh-1"
+                                                    aria-label="Remove @line.Product.ProductName from cart">
+                                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div class="qty-stepper">
+                                            <form method="post" asp-action="RemoveFromCart" class="m-0">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="itemId" value="@line.Product.ProductId" />
+                                                <input type="hidden" name="filter" value="@Model.Filter" />
+                                                <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                                <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                                <button type="submit" aria-label="Decrease quantity of @line.Product.ProductName">&minus;</button>
+                                            </form>
+                                            <span class="px-2 fw-semibold small tabular-nums d-inline-flex align-items-center justify-content-center" style="min-width: 2.2rem; border-inline: 1px solid var(--app-border);">
+                                                @line.Quantity
+                                            </span>
+                                            <form method="post" asp-action="AddToCart" class="m-0">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="itemId" value="@line.Product.ProductId" />
+                                                <input type="hidden" name="filter" value="@Model.Filter" />
+                                                <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                                <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                                <button type="submit" disabled="@(!canAddMore)" aria-label="Increase quantity of @line.Product.ProductName">+</button>
+                                            </form>
+                                        </div>
+                                        <div class="fw-bold small text-dark tabular-nums">@line.SubTotal.ToString("C")</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <hr class="my-3" />
+
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>Total Items</span>
+                        <span class="fw-semibold text-dark tabular-nums">@Model.CartItemCount</span>
+                    </div>
+                    <div class="d-flex justify-content-between small text-muted mb-2">
+                        <span>Subtotal</span>
+                        <span class="fw-semibold text-dark tabular-nums">@Model.CartTotal.ToString("C")</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="fw-bold fs-6">Grand Total</span>
+                        <span class="fw-bold fs-4 text-primary tabular-nums">@Model.CartTotal.ToString("C")</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Sample Payment & Final Checkout Card -->
+            <section class="card" aria-labelledby="payment-heading">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-primary rounded-pill">4</span>
+                        <h2 id="payment-heading" class="h6 fw-bold mb-0">Sample Payment</h2>
+                    </div>
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Server-Side</span>
+                </div>
+
+                <div class="card-body d-flex flex-column gap-3">
+                    <!-- Payment Timing (POST to SelectPayment) -->
+                    <div>
+                        <div class="form-label small fw-semibold mb-2">Payment Status</div>
+                        <form method="post" asp-action="SelectPayment" class="btn-group w-100" role="group" aria-label="Payment timing">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="filter" value="@Model.Filter" />
+                            <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                            <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                            <button type="submit" name="payNow" value="true"
+                                    class="btn btn-sm @(Model.PayNow ? "btn-primary" : "btn-outline-secondary")">
+                                <i class="bi bi-check-circle me-1" aria-hidden="true"></i>Pay Now
+                            </button>
+                            <button type="submit" name="payNow" value="false"
+                                    class="btn btn-sm @(!Model.PayNow ? "btn-warning" : "btn-outline-secondary")">
+                                <i class="bi bi-clock me-1" aria-hidden="true"></i>Pay Later (Unpaid)
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Payment Method Selector (POST to SelectPayment) -->
+                    <div>
+                        <div class="form-label small fw-semibold mb-2">Payment Method</div>
+                        <form method="post" asp-action="SelectPayment">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="filter" value="@Model.Filter" />
+                            <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                            <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                            <div class="payment-methods-grid">
+                                <button type="submit" name="paymentMethod" value="@PaymentMethods.Cash"
+                                        class="payment-method-option payment-method-btn @(Model.PaymentMethod == PaymentMethods.Cash ? "active" : "")">
+                                    <i class="bi bi-check-circle-fill pm-check" aria-hidden="true"></i>
+                                    <i class="bi bi-cash-stack fs-5 text-success" aria-hidden="true"></i>
+                                    <span class="small fw-semibold">Cash</span>
+                                </button>
+
+                                <button type="submit" name="paymentMethod" value="@PaymentMethods.CreditCard"
+                                        class="payment-method-option payment-method-btn @(Model.PaymentMethod == PaymentMethods.CreditCard ? "active" : "")">
+                                    <i class="bi bi-check-circle-fill pm-check" aria-hidden="true"></i>
+                                    <i class="bi bi-credit-card-2-front fs-5 text-primary" aria-hidden="true"></i>
+                                    <span class="small fw-semibold">Credit Card</span>
+                                </button>
+
+                                <button type="submit" name="paymentMethod" value="@PaymentMethods.QrPay"
+                                        class="payment-method-option payment-method-btn @(Model.PaymentMethod == PaymentMethods.QrPay ? "active" : "")">
+                                    <i class="bi bi-check-circle-fill pm-check" aria-hidden="true"></i>
+                                    <i class="bi bi-qr-code-scan fs-5 text-danger" aria-hidden="true"></i>
+                                    <span class="small fw-semibold">KHQR / QR</span>
+                                </button>
+
+                                <button type="submit" name="paymentMethod" value="@PaymentMethods.BankTransfer"
+                                        class="payment-method-option payment-method-btn @(Model.PaymentMethod == PaymentMethods.BankTransfer ? "active" : "")">
+                                    <i class="bi bi-check-circle-fill pm-check" aria-hidden="true"></i>
+                                    <i class="bi bi-bank fs-5 text-info" aria-hidden="true"></i>
+                                    <span class="small fw-semibold">Bank Transfer</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Server-Rendered Sample Payment Panel -->
+                    @if (Model.PayNow)
+                    {
+                        <div class="sample-payment-panel d-flex flex-column gap-2">
+                            @if (Model.PaymentMethod == PaymentMethods.Cash)
+                            {
+                                <div class="small fw-semibold">Quick Cash Presets</div>
+                                <form method="post" asp-action="ApplyPaymentPreset" class="d-flex flex-wrap gap-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="presetType" value="cash" />
+                                    <input type="hidden" name="filter" value="@Model.Filter" />
+                                    <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                    <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                    <button type="submit" name="presetValue" value="exact" class="btn btn-sm btn-outline-secondary">Exact</button>
+                                    <button type="submit" name="presetValue" value="20" class="btn btn-sm btn-outline-secondary">$20</button>
+                                    <button type="submit" name="presetValue" value="50" class="btn btn-sm btn-outline-secondary">$50</button>
+                                    <button type="submit" name="presetValue" value="100" class="btn btn-sm btn-outline-secondary">$100</button>
+                                    <button type="submit" name="presetValue" value="500" class="btn btn-sm btn-outline-secondary">$500</button>
+                                </form>
+
+                                @if (Model.CashChange.HasValue)
+                                {
+                                    if (Model.CashChange.Value >= 0)
+                                    {
+                                        <div class="small fw-semibold text-success tabular-nums">
+                                            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+                                            Change due: @Model.CashChange.Value.ToString("C")
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="small fw-semibold text-danger tabular-nums">
+                                            <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+                                            Short by: @Math.Abs(Model.CashChange.Value).ToString("C")
+                                        </div>
+                                    }
+                                }
+                            }
+                            else if (Model.PaymentMethod == PaymentMethods.CreditCard)
+                            {
+                                <div class="sample-card-visual">
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <span class="small opacity-75">SAMPLE TEST CARD</span>
+                                        <span class="fw-bold small">@Model.SampleCardBrand</span>
+                                    </div>
+                                    <div class="fw-semibold fs-6 tabular-nums mb-2" style="letter-spacing: 0.12em;">
+                                        @FormatMaskedCard(Model.SampleCardNumber)
+                                    </div>
+                                    <div class="d-flex justify-content-between small opacity-75">
+                                        <span>@(Model.SelectedCustomer?.CustomerName.ToUpperInvariant() ?? "GENERAL CUSTOMER")</span>
+                                        <span class="tabular-nums">@Model.SampleCardExpiry</span>
+                                    </div>
+                                </div>
+
+                                <form method="post" asp-action="ApplyPaymentPreset" class="d-flex flex-wrap gap-1">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="presetType" value="card" />
+                                    <input type="hidden" name="filter" value="@Model.Filter" />
+                                    <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                    <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                    <button type="submit" name="presetValue" value="visa" class="btn btn-sm btn-outline-primary">Visa &bull;&bull;4242</button>
+                                    <button type="submit" name="presetValue" value="mc" class="btn btn-sm btn-outline-primary">MC &bull;&bull;4444</button>
+                                    <button type="submit" name="presetValue" value="aba" class="btn btn-sm btn-outline-primary">ABA &bull;&bull;8888</button>
+                                </form>
+                                <div class="form-text m-0">Only masked brand &amp; last 4 digits are saved: <strong>@Model.SampleCardLast4</strong></div>
+                            }
+                            else if (Model.PaymentMethod == PaymentMethods.QrPay)
+                            {
+                                <div class="qr-preview-box">
+                                    <div class="badge bg-danger mb-2">KHQR &middot; SAMPLE PAY</div>
+                                    <svg viewBox="0 0 120 120" width="132" height="132" class="d-block mx-auto mb-2" role="img" aria-label="Sample KHQR payment code">
+                                        <rect width="120" height="120" fill="#fff" stroke="#e2e8f0" stroke-width="2" rx="6" />
+                                        <rect x="10" y="10" width="28" height="28" fill="#0f172a" rx="3" />
+                                        <rect x="15" y="15" width="18" height="18" fill="#fff" rx="2" />
+                                        <rect x="19" y="19" width="10" height="10" fill="#0f172a" rx="1" />
+                                        <rect x="82" y="10" width="28" height="28" fill="#0f172a" rx="3" />
+                                        <rect x="87" y="15" width="18" height="18" fill="#fff" rx="2" />
+                                        <rect x="91" y="19" width="10" height="10" fill="#0f172a" rx="1" />
+                                        <rect x="10" y="82" width="28" height="28" fill="#0f172a" rx="3" />
+                                        <rect x="15" y="87" width="18" height="18" fill="#fff" rx="2" />
+                                        <rect x="19" y="91" width="10" height="10" fill="#0f172a" rx="1" />
+                                        <rect x="46" y="12" width="8" height="8" fill="#0f172a" />
+                                        <rect x="62" y="12" width="8" height="8" fill="#0f172a" />
+                                        <rect x="46" y="28" width="8" height="8" fill="#0f172a" />
+                                        <rect x="54" y="20" width="8" height="8" fill="#0f172a" />
+                                        <rect x="12" y="48" width="8" height="8" fill="#0f172a" />
+                                        <rect x="28" y="48" width="8" height="8" fill="#0f172a" />
+                                        <rect x="20" y="60" width="12" height="8" fill="#0f172a" />
+                                        <rect x="46" y="46" width="28" height="28" fill="#dc2626" rx="4" />
+                                        <text x="60" y="64" text-anchor="middle" fill="#fff" font-size="11" font-weight="700" font-family="sans-serif">QR</text>
+                                        <rect x="82" y="48" width="8" height="8" fill="#0f172a" />
+                                        <rect x="98" y="48" width="8" height="8" fill="#0f172a" />
+                                        <rect x="88" y="62" width="16" height="8" fill="#0f172a" />
+                                        <rect x="46" y="84" width="10" height="10" fill="#0f172a" />
+                                        <rect x="64" y="84" width="8" height="8" fill="#0f172a" />
+                                        <rect x="56" y="98" width="14" height="10" fill="#0f172a" />
+                                        <rect x="82" y="82" width="10" height="10" fill="#0f172a" />
+                                        <rect x="98" y="82" width="10" height="10" fill="#0f172a" />
+                                        <rect x="90" y="98" width="18" height="10" fill="#0f172a" />
+                                    </svg>
+                                    <div class="small fw-semibold">Commerce314 Store</div>
+                                    <div class="fw-bold text-primary tabular-nums fs-6">@Model.CartTotal.ToString("C")</div>
+                                </div>
+                            }
+                            else if (Model.PaymentMethod == PaymentMethods.BankTransfer)
+                            {
+                                <div class="bg-white border rounded-3 p-2 small">
+                                    <div class="d-flex justify-content-between"><span class="text-muted">Bank</span><strong>ABA Bank (Sample)</strong></div>
+                                    <div class="d-flex justify-content-between"><span class="text-muted">Account</span><strong class="tabular-nums">000 123 456</strong></div>
+                                    <div class="d-flex justify-content-between"><span class="text-muted">Name</span><strong>Commerce314 Co., Ltd</strong></div>
+                                </div>
+                            }
+
+                            <form method="post" asp-action="ApplyPaymentPreset" class="pt-1 border-top d-flex justify-content-between align-items-center">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="presetType" value="ref" />
+                                <input type="hidden" name="filter" value="@Model.Filter" />
+                                <input type="hidden" name="categoryId" value="@Model.CategoryId" />
+                                <input type="hidden" name="customerSearch" value="@Model.CustomerSearch" />
+                                <span class="small text-muted">Sample Ref Helper</span>
+                                <button type="submit" class="btn btn-sm btn-link p-0 text-decoration-none">
+                                    Generate Sample Ref
+                                </button>
+                            </form>
+                        </div>
+                    }
+
+                    <!-- Final Complete Sale Order Form (POST to Create) -->
+                    <form method="post" asp-action="Create" class="d-flex flex-column gap-2 pt-2 border-top">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="CustomerId" value="@Model.CustomerId" />
+                        <input type="hidden" name="PaymentMethod" value="@Model.PaymentMethod" />
+                        <input type="hidden" name="PayNow" value="@(Model.PayNow ? "true" : "false")" />
+                        <input type="hidden" name="SampleCardLast4" value="@Model.SampleCardLast4" />
+                        <input type="hidden" name="Filter" value="@Model.Filter" />
+                        <input type="hidden" name="CategoryId" value="@Model.CategoryId" />
+                        <input type="hidden" name="CustomerSearch" value="@Model.CustomerSearch" />
+
+                        @if (Model.PayNow && Model.PaymentMethod == PaymentMethods.Cash)
+                        {
+                            <div>
+                                <label for="cashTendered" class="form-label small fw-semibold mb-1">Cash Tendered ($)</label>
+                                <input type="number" step="0.01" min="0" id="cashTendered" name="CashTendered"
+                                       value="@(Model.CashTendered?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))"
+                                       class="form-control form-control-sm tabular-nums" placeholder="Optional — or use preset above" />
+                            </div>
+                        }
+
+                        @if (Model.PayNow)
+                        {
+                            <div>
+                                <label for="paymentReference" class="form-label small fw-semibold mb-1">Payment Reference (Optional)</label>
+                                <input type="text" id="paymentReference" name="PaymentReference" value="@Model.PaymentReference"
+                                       class="form-control form-control-sm tabular-nums" maxlength="100"
+                                       placeholder="Auto-generated if left blank" />
+                            </div>
+                        }
+
+                        <div>
+                            <label for="shippingAddress" class="form-label small fw-semibold mb-1">Shipping Address</label>
+                            <textarea id="shippingAddress" name="ShippingAddress" class="form-control form-control-sm" rows="2"
+                                      maxlength="255" autocomplete="street-address"
+                                      placeholder="Auto-filled from selected customer or enter delivery address...">@Model.ShippingAddress</textarea>
+                        </div>
+
+                        <div>
+                            <label for="orderNotes" class="form-label small fw-semibold mb-1">Order Notes (Optional)</label>
+                            <textarea id="orderNotes" name="Notes" class="form-control form-control-sm" rows="2"
+                                      maxlength="500" placeholder="Delivery instructions or cashier memo...">@Model.Notes</textarea>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold shadow-sm mt-1">
+                            <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
+                            @if (Model.PayNow)
+                            {
+                                <text>Complete Order &amp; Pay @Model.CartTotal.ToString("C")</text>
+                            }
+                            else
+                            {
+                                <text>Create Unpaid Order (@Model.CartTotal.ToString("C"))</text>
+                            }
+                        </button>
+                    </form>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>

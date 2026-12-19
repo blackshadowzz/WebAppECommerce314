@@ -4,8 +4,14 @@ using WebAppECommerce.Services.CustomerServices;
 
 namespace WebAppECommerce.Controllers
 {
+    /// <summary>
+    /// Manages full CRUD operations for Customer records via ICustomerService.
+    /// </summary>
     public class CustomerController(ICustomerService customerService) : Controller
     {
+        /// <summary>
+        /// Lists customers with optional keyword search across name, email, phone, and address.
+        /// </summary>
         public async Task<IActionResult> Index(string? search = null)
         {
             ViewBag.Search = search;
@@ -13,6 +19,9 @@ namespace WebAppECommerce.Controllers
             return View(customers);
         }
 
+        /// <summary>
+        /// Shows full profile details for a single customer.
+        /// </summary>
         public async Task<IActionResult> Details(Guid id)
         {
             if (id == Guid.Empty)
@@ -29,15 +38,22 @@ namespace WebAppECommerce.Controllers
             return View(customer);
         }
 
+        /// <summary>
+        /// Displays the form to create a new customer.
+        /// </summary>
         public IActionResult Create()
         {
             return View(new Customer());
         }
 
+        /// <summary>
+        /// Validates and creates a new customer (requires password and unique email).
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Customer model)
         {
+            // Password is required on create (not on edit, where leaving it blank keeps the existing password).
             if (string.IsNullOrWhiteSpace(model.Password))
             {
                 ModelState.AddModelError(nameof(Customer.Password), "Password is required.");
@@ -59,6 +75,9 @@ namespace WebAppECommerce.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        /// <summary>
+        /// Displays the edit form for an existing customer.
+        /// </summary>
         public async Task<IActionResult> Edit(Guid id)
         {
             if (id == Guid.Empty)
@@ -75,6 +94,9 @@ namespace WebAppECommerce.Controllers
             return View(customer);
         }
 
+        /// <summary>
+        /// Validates and updates an existing customer while checking email uniqueness against other records.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(Customer model)
@@ -84,6 +106,7 @@ namespace WebAppECommerce.Controllers
                 return BadRequest();
             }
 
+            // Exclude the current CustomerId so keeping the same email does not fail validation.
             if (!string.IsNullOrWhiteSpace(model.Email) &&
                 await customerService.EmailExistsAsync(model.Email, model.CustomerId))
             {
@@ -105,6 +128,10 @@ namespace WebAppECommerce.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        /// <summary>
+        /// Deletes a customer record (protected by CSRF token via ValidateAntiForgeryToken).
+        /// Historical orders retain their data with CustomerId set to NULL.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(Guid id)

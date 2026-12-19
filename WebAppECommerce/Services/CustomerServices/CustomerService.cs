@@ -5,12 +5,17 @@ using WebAppECommerce.Models;
 
 namespace WebAppECommerce.Services.CustomerServices
 {
+    /// <summary>
+    /// EF Core implementation of ICustomerService with salted PBKDF2-SHA256 password hashing.
+    /// </summary>
     public class CustomerService(AppDbContext dbContext) : ICustomerService
     {
+        /// <inheritdoc />
         public async Task<List<Customer>> GetAllAsync(string? search = null)
         {
             var query = dbContext.Customers.AsNoTracking();
 
+            // SQL LIKE search across name, email, phone, and address.
             if (!string.IsNullOrWhiteSpace(search))
             {
                 var pattern = $"%{search.Trim()}%";
@@ -26,6 +31,7 @@ namespace WebAppECommerce.Services.CustomerServices
                 .ToListAsync();
         }
 
+        /// <inheritdoc />
         public async Task<Customer?> GetByIdAsync(Guid id)
         {
             return await dbContext.Customers
@@ -33,6 +39,7 @@ namespace WebAppECommerce.Services.CustomerServices
                 .FirstOrDefaultAsync(c => c.CustomerId == id);
         }
 
+        /// <inheritdoc />
         public async Task<bool> EmailExistsAsync(string email, Guid? excludeCustomerId = null)
         {
             var normalizedEmail = email.Trim().ToLower();
@@ -43,8 +50,10 @@ namespace WebAppECommerce.Services.CustomerServices
                     (!excludeCustomerId.HasValue || c.CustomerId != excludeCustomerId.Value));
         }
 
+        /// <inheritdoc />
         public async Task<Customer> CreateAsync(Customer customer)
         {
+            // Normalize string inputs and set server-controlled timestamps.
             customer.CustomerId = customer.CustomerId == Guid.Empty ? Guid.NewGuid() : customer.CustomerId;
             customer.CustomerName = customer.CustomerName.Trim();
             customer.Email = customer.Email.Trim();
@@ -63,6 +72,7 @@ namespace WebAppECommerce.Services.CustomerServices
             return customer;
         }
 
+        /// <inheritdoc />
         public async Task<bool> UpdateAsync(Customer customer)
         {
             var existing = await dbContext.Customers
@@ -81,6 +91,7 @@ namespace WebAppECommerce.Services.CustomerServices
             existing.IsActive = customer.IsActive;
             existing.UpdatedDate = DateTime.UtcNow;
 
+            // Only replace PasswordHash if the user supplied a new password.
             if (!string.IsNullOrWhiteSpace(customer.Password))
             {
                 existing.PasswordHash = HashPassword(customer.Password);
@@ -90,6 +101,7 @@ namespace WebAppECommerce.Services.CustomerServices
             return true;
         }
 
+        /// <inheritdoc />
         public async Task<bool> DeleteAsync(Guid id)
         {
             var existing = await dbContext.Customers
@@ -105,6 +117,10 @@ namespace WebAppECommerce.Services.CustomerServices
             return true;
         }
 
+        /// <summary>
+        /// Hashes a plaintext password using PBKDF2-SHA256 with a random 16-byte salt (100,000 iterations).
+        /// Stored format: "{base64Salt}.{base64Hash}".
+        /// </summary>
         private static string HashPassword(string password)
         {
             byte[] salt = RandomNumberGenerator.GetBytes(16);

@@ -1,0 +1,128 @@
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "Home";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+
+    bool IsActive(string controller, string? action = null)
+    {
+        bool controllerMatch = string.Equals(currentController, controller, StringComparison.OrdinalIgnoreCase);
+        if (!controllerMatch) return false;
+        if (action is null) return true;
+        return string.Equals(currentAction, action, StringComparison.OrdinalIgnoreCase);
+    }
+
+    bool isOrderIndex = IsActive("Order") && !IsActive("Order", "Create");
+}
+
+<aside id="appSidebar" class="app-sidebar" aria-label="Sidebar navigation">
+    <div class="sidebar-brand">
+        <a asp-controller="Home" asp-action="Index" class="brand-link">
+            <span class="brand-logo" aria-hidden="true">
+                <i class="bi bi-bag-check-fill"></i>
+            </span>
+            <span class="brand-text">
+                <span class="brand-name">Commerce314</span>
+                <span class="brand-sub">Admin Dashboard</span>
+            </span>
+        </a>
+        <button type="button" id="sidebarCloseBtn" class="btn-icon sidebar-close-btn d-lg-none" aria-label="Close navigation menu">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Primary">
+        <div class="nav-group">
+            <div class="nav-group-label">Overview</div>
+            <ul class="nav-list">
+                <li>
+                    <a asp-controller="Home" asp-action="Index"
+                       class="sidebar-link @(IsActive("Home", "Index") ? "active" : "")"
+                       aria-current="@(IsActive("Home", "Index") ? "page" : null)"
+                       title="Dashboard">
+                        <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
+                        <span class="link-text">Dashboard</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-group-label">Sales</div>
+            <ul class="nav-list">
+                <li>
+                    <a asp-controller="Order" asp-action="Index"
+                       class="sidebar-link @(isOrderIndex ? "active" : "")"
+                       aria-current="@(isOrderIndex ? "page" : null)"
+                       title="Sale Orders">
+                        <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+                        <span class="link-text">Sale Orders</span>
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Order" asp-action="Create"
+                       class="sidebar-link @(IsActive("Order", "Create") ? "active" : "")"
+                       aria-current="@(IsActive("Order", "Create") ? "page" : null)"
+                       title="New Sale Order">
+                        <i class="bi bi-cart-plus-fill" aria-hidden="true"></i>
+                        <span class="link-text">New Sale Order</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="nav-group">
+            <div class="nav-group-label">Catalog &amp; CRM</div>
+            <ul class="nav-list">
+                <li>
+                    <a asp-controller="Product" asp-action="Index"
+                       class="sidebar-link @(IsActive("Product") ? "active" : "")"
+                       aria-current="@(IsActive("Product") ? "page" : null)"
+                       title="Products">
+                        <i class="bi bi-box-seam-fill" aria-hidden="true"></i>
+                        <span class="link-text">Products</span>
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Category" asp-action="Index"
+                       class="sidebar-link @(IsActive("Category") ? "active" : "")"
+                       aria-current="@(IsActive("Category") ? "page" : null)"
+                       title="Categories">
+                        <i class="bi bi-tags-fill" aria-hidden="true"></i>
+                        <span class="link-text">Categories</span>
+                    </a>
+                </li>
+                <li>
+                    <a asp-controller="Customer" asp-action="Index"
+                       class="sidebar-link @(IsActive("Customer") ? "active" : "")"
+                       aria-current="@(IsActive("Customer") ? "page" : null)"
+                       title="Customers">
+                        <i class="bi bi-people-fill" aria-hidden="true"></i>
+                        <span class="link-text">Customers</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <div class="nav-group mt-auto">
+            <div class="nav-group-label">System</div>
+            <ul class="nav-list">
+                <li>
+                    <a asp-controller="Home" asp-action="Privacy"
+                       class="sidebar-link @(IsActive("Home", "Privacy") ? "active" : "")"
+                       aria-current="@(IsActive("Home", "Privacy") ? "page" : null)"
+                       title="Privacy">
+                        <i class="bi bi-shield-check" aria-hidden="true"></i>
+                        <span class="link-text">Privacy</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="sidebar-status-dot" aria-hidden="true"></div>
+        <div class="sidebar-footer-text">
+            <span class="fw-semibold text-white">Sample Payment Mode</span>
+            <span class="small text-slate-400">Local simulation ready</span>
+        </div>
+    </div>
+</aside>
